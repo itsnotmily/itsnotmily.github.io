@@ -17,15 +17,21 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
 .bottom{top:22%;bottom:0;border-radius:0 0 12px 12px;display:grid;place-content:center;font-size:2rem;font-weight:900}
 @keyframes shine{to{background-position:100% 0}}
 .cut{position:absolute;top:22%;left:-12%;width:124%;height:4px;margin-top:-2px;border-radius:4px;background:#fff;box-shadow:0 0 12px 3px var(--gold);transform-origin:left;transform:scaleX(0);pointer-events:none}
-.cutting .cut{animation:slash .5s ease-in forwards}
-@keyframes slash{70%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
+.cutting{animation:shake .5s}
+@keyframes shake{20%,60%{transform:rotate(-4deg)}40%,80%{transform:rotate(4deg)}}
+.cutting .cut{animation:slash .5s .5s linear forwards}
+.blade{position:absolute;top:22%;left:-12%;width:90px;height:20px;margin:-10px 0 0 -90px;opacity:0;pointer-events:none;background:linear-gradient(#fff,#aeb8c8);clip-path:polygon(0 25%,70% 0,100% 50%,70% 75%,0 75%)}
+.blade::before{content:"";position:absolute;left:0;top:0;width:30px;height:100%;background:#5a3a28}
+.cutting .blade{animation:swipe .5s .5s linear forwards}
+@keyframes swipe{0%{left:-12%;opacity:1}70%{left:112%;opacity:1}100%{left:125%;opacity:0}}
+@keyframes slash{0%{transform:scaleX(0);opacity:1}70%{transform:scaleX(1);opacity:1}100%{transform:scaleX(1);opacity:0}}
 .torn .top{transform:translate(25%,-90%) rotate(18deg);opacity:0}
 .torn .bottom{transform:translateY(120%);opacity:0}
 .card{background:none;perspective:900px;touch-action:none;user-select:none;transition:transform .35s,opacity .35s}
 .inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .5s}
 .flipped .inner{transform:rotateY(180deg)}
 .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:16px;border:8px solid var(--ink)}
-.back{background:repeating-conic-gradient(from 45deg,#2f4580 0 25%,#3b579e 0 50%) 0 0/40px 40px}
+.back{background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2780%27%20height%3D%2780%27%20fill%3D%27none%27%20stroke-width%3D%272%27%3E%3Cpath%20d%3D%27M20%206L32%2020L20%2034L8%2020Z%27%20stroke%3D%27%23c026ff%27/%3E%3Cpath%20d%3D%27M60%208L74%2032H46Z%27%20stroke%3D%27%2300d9ff%27/%3E%3Cpath%20d%3D%27M13%2049H27L34%2060L27%2071H13L6%2060Z%27%20stroke%3D%27%2300d9ff%27/%3E%3Cpath%20d%3D%27M60%2046L72%2060L60%2074L48%2060Z%27%20stroke%3D%27%23c026ff%27/%3E%3Cpath%20d%3D%27M40%2034L46%2044H34Z%27%20stroke%3D%27%23c026ff%27/%3E%3C/svg%3E") 0 0/80px 80px,linear-gradient(150deg,#1a0536,#06164a);border-color:#c026ff;box-shadow:inset 0 0 18px #00d9ff,0 0 18px #c026ff}
 .front{transform:rotateY(180deg);background:#fff;color:#1d2b4f;display:flex;flex-direction:column;padding:10px;gap:8px;text-align:left}
 .art{flex:1;border-radius:8px;display:grid;place-content:center;font-size:5rem;background:var(--c)}
 .front b{font-size:1.2rem}
@@ -69,24 +75,44 @@ const stage = document.getElementById('stage');
 const msg = document.getElementById('msg');
 const again = document.getElementById('again');
 
+// Cards already pulled in this cycle are saved, so nothing repeats until all have appeared
+const KEY = 'inmtcg-seen';
+
+function loadSeen() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY));
+    return Array.isArray(saved) ? saved : [];
+  } catch { return []; }
+}
+
+let seen = loadSeen();
+
 function draw() {
-  const left = [...POOL]; // no duplicates within a pack
-  return Array.from({ length: PACK_SIZE }, () => {
-    const [name, art, colour] = left.splice(Math.random() * left.length | 0, 1)[0];
-    return { name, art, colour };
-  });
+  const picked = [];
+  while (picked.length < Math.min(PACK_SIZE, POOL.length)) {
+    let left = POOL.filter(c => !seen.includes(c[0]) && !picked.includes(c));
+    if (!left.length) { // cycle complete: start again, without repeating within this pack
+      seen = [];
+      left = POOL.filter(c => !picked.includes(c));
+    }
+    const card = left[Math.random() * left.length | 0];
+    picked.push(card);
+    seen.push(card[0]);
+  }
+  try { localStorage.setItem(KEY, JSON.stringify(seen)); } catch {}
+  return picked.map(([name, art, colour]) => ({ name, art, colour }));
 }
 
 function newPack() {
   again.hidden = true;
   msg.textContent = 'Tap the pack to open it';
-  stage.innerHTML = '<button class="pack" aria-label="Open booster pack"><span class="half top"></span><span class="half bottom">Booster</span><span class="cut"></span></button>';
+  stage.innerHTML = '<button class="pack" aria-label="Open booster pack"><span class="half top"></span><span class="half bottom">Booster</span><span class="cut"></span><span class="blade"></span></button>';
   const pack = stage.firstChild;
   pack.onclick = () => {
     pack.onclick = null;
     pack.classList.add('cutting');
-    setTimeout(() => { pack.classList.remove('cutting'); pack.classList.add('torn'); deal(); }, 500);
-    setTimeout(() => pack.remove(), 1300);
+    setTimeout(() => { pack.classList.remove('cutting'); pack.classList.add('torn'); deal(); }, 1000);
+    setTimeout(() => pack.remove(), 1800);
   };
 }
 
