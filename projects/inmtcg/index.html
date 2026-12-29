@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open a booster pack</title>
+<style>
+:root{--bg:#1d2b4f;--ink:#f6f4ff;--foil:#8fe3d6;--pink:#ff8fb8;--gold:#ffd35a}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:var(--bg);color:var(--ink);font-family:system-ui,sans-serif;overflow:hidden}
+#stage{position:relative;width:min(70vw,280px);aspect-ratio:5/7}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+.pack,.card{position:absolute;inset:0;border:0;padding:0;color:inherit;border-radius:16px}
+.half{position:absolute;left:0;right:0;background:linear-gradient(115deg,var(--foil),#8d7bff 35%,var(--pink) 60%,var(--gold));background-size:250% 100%;animation:shine 4s linear infinite alternate;transition:transform .7s cubic-bezier(.5,0,.8,.4),opacity .7s;color:#1d2b4f}
+.top{top:0;height:22%;border-radius:12px 12px 0 0;border-bottom:3px dashed #1d2b4f}
+.bottom{top:22%;bottom:0;border-radius:0 0 12px 12px;display:grid;place-content:center;font-size:2rem;font-weight:900}
+@keyframes shine{to{background-position:100% 0}}
+.shake{animation:shake .5s}
+@keyframes shake{20%,60%{transform:rotate(-4deg)}40%,80%{transform:rotate(4deg)}}
+.torn .top{transform:translate(60%,-120%) rotate(35deg);opacity:0}
+.torn .bottom{transform:translateY(120%);opacity:0}
+.card{background:none;perspective:900px;touch-action:none;user-select:none;transition:transform .35s,opacity .35s}
+.inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .5s}
+.flipped .inner{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:16px;border:8px solid var(--ink)}
+.back{background:repeating-conic-gradient(from 45deg,#2f4580 0 25%,#3b579e 0 50%) 0 0/40px 40px}
+.front{transform:rotateY(180deg);background:#fff;color:#1d2b4f;display:flex;flex-direction:column;padding:10px;gap:8px;text-align:left}
+.art{flex:1;border-radius:8px;display:grid;place-content:center;font-size:5rem;background:var(--c)}
+.front b{font-size:1.2rem}
+.front{border:0;padding:0;overflow:hidden}
+.front b,.front .art~span{display:none}
+.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.rare .front{border-color:var(--gold);box-shadow:0 0 30px var(--gold)}
+#msg{margin:0;min-height:1.5em;text-align:center;padding:0 16px}
+#again{background:var(--gold);border:0;border-radius:99px;padding:12px 24px;font-weight:700}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<p id="msg" aria-live="polite"></p>
+<button id="again" hidden>Open another pack</button>
+<script>
+// Edit your cards here. To use images, set art to '<img src="cards/name.png" alt="" width="100%">'
+const POOL = {
+  common: [
+    ['Bug Catcher Trina', '<img src="cards/BugCatcherTrina.png" alt="" width="100%">', '#fff'],
+    ['Climber Trina', '<img src="cards/ClimberTrina.png" alt="" width="100%">', '#fff'],
+    ['Fisherwoman Trina', '<img src="cards/FisherwomanTrina.png" alt="" width="100%">', '#fff'],
+    ['Garbatrina', '<img src="cards/Garbatrina.png" alt="" width="100%">', '#fff'],
+    ['Painter Mily', '<img src="cards/PainterMily.png" alt="" width="100%">', '#fff'],
+    ['Photographer Trina', '<img src="cards/photographertrina.png" alt="" width="100%">', '#fff'],
+    ['Poser Trina', '<img src="cards/PoserTrina.png" alt="" width="100%">', '#fff'],
+    ['Resting Goodman', '<img src="cards/restinggoodman.png" alt="" width="100%">', '#fff'],
+    ['Sad Trina', '<img src="cards/SadTrina.png" alt="" width="100%">', '#fff'],
+    ['Yetrina', '<img src="cards/Yetrina.png" alt="" width="100%">', '#fff'],
+    ['Bestie Duo', '<img src="cards/BestieDuo.png" alt="" width="100%">', '#fff'],
+  ],
+  uncommon: [
+    ['Elegant Mily', '<img src="cards/ElegantMily.png" alt="" width="100%">', '#fff'],
+    ['Jester Mily', '<img src="cards/JesterMily.png" alt="" width="100%">', '#fff'],
+    ['Space Mily', '<img src="cards/SpaceMily.png" alt="" width="100%">', '#fff'],
+    ['Zombie Trina', '<img src="cards/ZombieTrina.png" alt="" width="100%">', '#fff'],
+  ],
+  rare: [
+    ['Ascended Mily', '<img src="cards/AscendedMily.png" alt="" width="100%">', '#fff'],
+    ['Ascended Trina', '<img src="cards/AscendedTrina.png" alt="" width="100%">', '#fff'],
+    ['Princess Trina', '<img src="cards/PrincessTrina.png" alt="" width="100%">', '#fff'],
+  ]
+};
+const SLOTS = ['common','common','common','uncommon','rare']; // one entry per card
+
+const stage = document.getElementById('stage');
+const msg = document.getElementById('msg');
+const again = document.getElementById('again');
+
+function draw() {
+  const left = structuredClone(POOL); // no duplicates within a pack
+  return SLOTS.map(r => {
+    const [name, art, colour] = left[r].splice(Math.random() * left[r].length | 0, 1)[0];
+    return { name, art, colour, rarity: r };
+  });
+}
+
+function newPack() {
+  again.hidden = true;
+  msg.textContent = 'Tap the pack to open it';
+  stage.innerHTML = '<button class="pack" aria-label="Open booster pack"><span class="half top"></span><span class="half bottom">Booster</span></button>';
+  const pack = stage.firstChild;
+  pack.onclick = () => {
+    pack.onclick = null;
+    pack.classList.add('shake');
+    setTimeout(() => { pack.classList.remove('shake'); pack.classList.add('torn'); deal(); }, 500);
+    setTimeout(() => pack.remove(), 1300);
+  };
+}
+
+function deal() {
+  const cards = draw();
+  // Added in reverse so the first card sits on top and the rare comes last
+  [...cards].reverse().forEach(c => {
+    const el = document.createElement('button');
+    el.className = 'card' + (c.rarity === 'rare' ? ' rare' : '');
+    el.innerHTML = `<span class="inner"><span class="face back"></span><span class="face front" style="--c:${c.colour}"><b>${c.name}</b><span class="art">${c.art}</span><span>${c.rarity}</span></span></span>`;
+    el.setAttribute('aria-label', 'Face-down card');
+    attach(el, c);
+    stage.prepend(el);
+    const pack = stage.querySelector('.pack');
+    if (pack) stage.append(pack); // keep the pack on top while it tears
+  });
+  // DOM order: last prepended is the first card, so raise earlier cards
+  [...stage.querySelectorAll('.card')].forEach((el, i) => el.style.zIndex = cards.length - i);
+  stage.querySelector('.pack').style.zIndex = 99;
+  msg.textContent = 'Tap or swipe to reveal';
+}
+
+function attach(el, c) {
+  let startX = null, dx = 0;
+  const reveal = () => {
+    el.classList.add('flipped');
+    el.setAttribute('aria-label', `${c.name}, ${c.rarity}`);
+    msg.textContent = `${c.name} (${c.rarity}). Tap or swipe for the next card`;
+  };
+  const discard = dir => {
+    el.style.transform = `translateX(${dir * 130}vw) rotate(${dir * 25}deg)`;
+    el.style.pointerEvents = 'none';
+    setTimeout(() => {
+      el.remove();
+      if (!stage.querySelector('.card')) { msg.textContent = 'Pack finished'; again.hidden = false; again.focus(); }
+    }, 350);
+  };
+  const act = dir => el.classList.contains('flipped') ? discard(dir) : reveal();
+
+  el.onpointerdown = e => { startX = e.clientX; dx = 0; el.setPointerCapture(e.pointerId); };
+  el.onpointermove = e => {
+    if (startX === null) return;
+    dx = e.clientX - startX;
+    if (el.classList.contains('flipped')) el.style.transform = `translateX(${dx}px) rotate(${dx / 15}deg)`;
+  };
+  el.onpointerup = () => {
+    if (startX === null) return;
+    startX = null;
+    act(dx < -10 ? -1 : 1);
+  };
+  el.onpointercancel = () => { startX = null; el.style.transform = ''; };
+  el.onclick = e => { if (e.detail === 0) act(1); }; // keyboard only
+}
+
+again.onclick = newPack;
+newPack();
+</script>
+</body>
+</html>
